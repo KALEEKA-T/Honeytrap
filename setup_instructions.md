@@ -1,99 +1,45 @@
-# Setup Instructions 
+# HONEYTRAP Local Development Setup
 
- 
+## Requirements
+- Python 3.11 or newer
+- Git
 
-## Step 1: Install Required Packages 
+Docker is not yet required for the initial in-memory vertical slice.
 
-Update system packages. 
+## Setup
 
- 
+```bash
+git clone https://github.com/KALEEKA-T/Honeytrap.git
+cd Honeytrap
+git checkout rebuild/2027-baseline
+python -m venv .venv
+```
 
-sudo apt update 
+Activate the environment:
 
-sudo apt upgrade 
+**Windows PowerShell**
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
 
- 
+**Linux/macOS**
+```bash
+source .venv/bin/activate
+```
 
-## Step 2: Install Cowrie Honeypot 
+Install dependencies and run tests:
 
- 
+```bash
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
 
-Clone the Cowrie repository. 
+Start the research API:
 
- 
+```bash
+uvicorn honeytrap.api:app --reload
+```
 
-git clone https://github.com/cowrie/cowrie.git 
+Open the interactive API documentation at `http://127.0.0.1:8000/docs`. The current API uses in-memory state for local prototyping; it is not a production deployment and data is lost when the process restarts.
 
- ## Step 3: Install Elasticsearch 
-
- 
-
-sudo apt install elasticsearch 
-
- 
-
-Start Elasticsearch. 
-
- 
-
-sudo systemctl start elasticsearch 
-
- 
-
-Check status. 
-
- 
-
-sudo systemctl status elasticsearch 
-
- 
-
-## Step 4: Install Kibana 
-
- 
-
-sudo apt install kibana 
-
- 
-
-Start Kibana. 
-
- 
-
-sudo systemctl start kibana 
-
- 
-
-Check status. 
-
- 
-
-sudo systemctl status kibana 
-
- 
-
-## Step 5: Install Filebeat 
-
- 
-
-sudo apt install filebeat 
-
- 
-
-Configure Filebeat to monitor Cowrie logs. 
-
- 
-
-## Step 6: Open Kibana Dashboard 
-
- 
-
-Open browser and go to: 
-
- 
-
-http://localhost:5601 
-
- 
-
-Create visualizations and dashboards for attack monitoring. 
+See the root README and architecture document for scope and safety boundaries.
