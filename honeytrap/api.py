@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from honeytrap import store
 from honeytrap.core import build_lab, scenario_events, assess, propose
 
-app = FastAPI(title="HONEYTRAP Research API", version="0.2.0")
+app = FastAPI(title="HONEYTRAP Research API", version="0.3.0")
 _kill_switch = False
 
 class LabRequest(BaseModel):
@@ -22,6 +22,7 @@ class TelemetryEvent(BaseModel):
     status: int = Field(ge=100, le=599)
     source: str = Field(default="container-decoy", max_length=40)
     synthetic: bool
+    profile: str = Field(default="web", pattern="^(web|identity|files)$")
     observed_at: str = Field(min_length=1, max_length=40)
 
 @app.get("/health")
@@ -64,7 +65,8 @@ def ingest_event(lab_id: str, event: TelemetryEvent):
 @app.get("/v1/labs/{lab_id}/events")
 def list_events(lab_id: str):
     require_lab(lab_id)
-    return {"events":store.get_events(lab_id),"count":len(store.get_events(lab_id))}
+    events=store.get_events(lab_id)
+    return {"events":events,"count":len(events)}
 
 @app.get("/v1/labs/{lab_id}/assessment")
 def read_assessment(lab_id: str):
