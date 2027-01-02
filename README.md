@@ -7,11 +7,15 @@ HONEYTRAP is a research platform for building and evaluating **adaptive cyber de
 
 HONEYTRAP is not a conventional threat-intelligence dashboard or passive log collector. Its core is the closed loop between a synthetic environment, telemetry, behavioural inference, a deception decision engine, an independent safety gate, and controlled response.
 
-**Prototype v0.1** The first in-memory API vertical slice is now implemented on the rebuild branch. It is an early research prototype, not a production-ready platform.
+**Prototype v0.2** The rebuild branch now contains a connected synthetic topology, deterministic benign scenario runner, experiment lifecycle controls, and a global kill switch. This remains an early in-memory research prototype, not a production-ready platform. It is an early research prototype, not a production-ready platform.
 
 ## What currently works
 
 - Deterministic synthetic enterprise asset generation from a seed.
+- Connected asset topology with typed relationship edges.
+- Deterministic benign scenario trace generator.
+- Experiment status, operator stop, and baseline reset controls.
+- Global kill switch that blocks experiment activity until released; stopped experiments require explicit reset.
 - Typed, validated interaction-event and action schemas.
 - Basic evidence-linked behavioural stage inference.
 - Explainable rule-based deception action proposals.
@@ -77,14 +81,18 @@ Open interactive API docs at `http://127.0.0.1:8000/docs`.
 
 ## First experiment flow
 
-1. Call `POST /environments/generate` with `{"seed":2027,"asset_count":5}`.
-2. Copy the returned `environment_id` and one asset ID.
-3. Submit a synthetic event to `POST /environments/{environment_id}/events`.
-4. Call `POST /environments/{environment_id}/decision` to inspect the behavioural assessment, proposed action, and safety decision.
-5. Call `POST /environments/{environment_id}/execute` to apply the approved simulated action.
-6. Call `POST /actions/{action_id}/rollback` to restore the prior synthetic asset state.
+1. Generate a lab with `POST /environments/generate` using `{"seed":2027,"asset_count":5}`.
+2. Inspect the returned assets and topology links.
+3. Run the deterministic benign trace with `POST /environments/{environment_id}/scenario/run`.
+4. Inspect the current lifecycle using `GET /environments/{environment_id}/status`.
+5. Call `POST /environments/{environment_id}/decision` to inspect the evidence-backed assessment and proposed deception action.
+6. Call `POST /environments/{environment_id}/execute` to apply the approved simulated action.
+7. Call `POST /actions/{action_id}/rollback` to restore the prior synthetic asset state.
+8. Stop a run using `POST /environments/{environment_id}/stop`; reset it using `POST /environments/{environment_id}/reset`.
 
-The API's in-memory storage is intended only for local development. The example event is synthetic; it does not scan or contact any real host.
+The global emergency stop is `POST /control/kill-switch/activate`. Release it using `POST /control/kill-switch/release`, then explicitly reset each experiment before resuming it.
+
+The API's in-memory storage is intended only for local development. The scenario is synthetic; it does not scan or contact any real host.
 
 ## Proposed stack
 
