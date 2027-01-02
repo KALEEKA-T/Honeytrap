@@ -1,0 +1,16 @@
+{
+  "name": "first-safe-deception-loop",
+  "description": "Synthetic, benign service-discovery scenario for validating the first adaptive policy loop.",
+  "seed": 2027,
+  "asset_count": 5,
+  "events": [
+    {
+      "event_id": "scenario-001",
+      "event_type": "service_discovery",
+      "target_asset_id": "asset-001",
+      "details": {
+        "note": "Synthetic scenario event. No real network scan is performed."
+      }
+    }
+  ]
+}
