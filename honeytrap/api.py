@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from honeytrap.generator import generate_environment
 from honeytrap.inference import infer_behaviour
-from honeytrap.orchestrator import execute_action
+from honeytrap.orchestrator import execute_action, rollback_action
 from honeytrap.policy import propose_action
 from honeytrap.safety import validate_action
 from honeytrap.schemas import EnvironmentManifest, InteractionEvent
@@ -13,11 +13,12 @@ from honeytrap.schemas import EnvironmentManifest, InteractionEvent
 app = FastAPI(
     title="HONEYTRAP Research API",
     version="0.1.0",
-    description="Synthetic cyber deception research API. Lab-only actions.",
+    description="Local synthetic cyber deception research prototype. Not production-hardened.",
 )
 
 environments: dict[str, EnvironmentManifest] = {}
 events: dict[str, list[InteractionEvent]] = {}
+executions: dict[str, dict] = {}
 
 
 class GenerateRequest(BaseModel):
@@ -78,4 +79,25 @@ def execute_latest_policy(environment_id: str) -> dict:
     safety = validate_action(proposal, environment)
     if not safety.allowed:
         raise HTTPException(status_code=403, detail=safety.reason)
-    return execute_action(proposal, safety, environment)
+    result = execute_action(proposal, safety, environment)
+    executions[proposal.action_id] = {
+        "environment_id": environment_id,
+        "target_asset_id": result["target_asset_id"],
+        "previous_state": result["previous_state"],
+    }
+    return result
+
+
+@app.post("/actions/{action_id}/rollback")
+def rollback_executed_action(action_id: str) -> dict:
+    record = executions.get(action_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Executed action not found.")
+    environment = environments.get(record["environment_id"])
+    if environment is None:
+        raise HTTPException(status_code=404, detail="Environment not found.")
+    result = rollback_action(
+        environment, record["target_asset_id"], record["previous_state"]
+    )
+    del executions[action_id]
+    return {"action_id": action_id, **result}
