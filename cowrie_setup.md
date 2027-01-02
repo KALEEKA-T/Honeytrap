@@ -1,57 +1,7 @@
-# Cowrie Honeypot Setup 
+# Legacy Cowrie Notes
 
- 
+Cowrie is no longer the defining architecture of HONEYTRAP. The project is being redesigned as an adaptive cyber deception research platform built around an isolated synthetic enterprise.
 
-Cowrie is a medium-interaction SSH honeypot designed to log brute-force attacks and attacker shell interaction. 
+Cowrie may later be evaluated as an optional sensor adapter, but it is not required for the first working vertical slice. Do not follow the old instructions below to deploy a standalone honeypot as the HONEYTRAP product.
 
- 
-
-## Installation 
-
- 
-
-Clone Cowrie repository 
-
- 
-
-git clone https://github.com/cowrie/cowrie.git 
-
- 
-
-Navigate to directory 
-
- 
-
-cd cowrie 
-
- 
-
-Install dependencies 
-
- 
-
-pip install -r requirements.txt 
-
- 
-
-Start Cowrie 
-
- 
-
-bin/cowrie start 
-
- 
-
-## Logs 
-
- 
-
-Cowrie stores logs in: 
-
- 
-
-var/log/cowrie/ 
-
- 
-
-These logs are later forwarded to Elasticsearch using Filebeat
+Current development setup and API instructions are maintained in the root README and `docs/ARCHITECTURE.md`.
