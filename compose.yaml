@@ -1,0 +1,20 @@
+services:
+  web-decoy:
+    build:
+      context: .
+      dockerfile: docker/decoy/Dockerfile
+    environment:
+      HONEYTRAP_ASSET_ID: synthetic-web-001
+    networks: [deception-lab]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.50
+    restart: unless-stopped
+    # Deliberately no host port mapping. Reachable only by peers on this internal network.
+networks:
+  deception-lab:
+    internal: true
