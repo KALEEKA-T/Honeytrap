@@ -18,12 +18,21 @@ class Asset(BaseModel):
     attributes: dict[str, Any] = Field(default_factory=dict)
 
 
+class TopologyLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_asset_id: str
+    target_asset_id: str
+    relationship: Literal["hosts", "authenticates_to", "exposes", "stores", "accesses"]
+
+
 class EnvironmentManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     environment_id: str
     seed: int
     assets: list[Asset]
+    links: list[TopologyLink] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -64,3 +73,11 @@ class SafetyDecision(BaseModel):
     action_id: str
     allowed: bool
     reason: str
+
+
+class ExperimentStatus(BaseModel):
+    environment_id: str
+    state: Literal["active", "stopped"]
+    stop_reason: str | None = None
+    event_count: int = 0
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
