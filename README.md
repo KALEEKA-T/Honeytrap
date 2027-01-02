@@ -3,13 +3,25 @@
 
 HONEYTRAP is a research platform for building and evaluating **adaptive cyber deception in isolated synthetic enterprise environments**. It creates believable decoy systems, observes interactions, infers behavioural patterns, and tests bounded deception responses under explicit safety constraints.
 
-The research question is:
+> **Research question:** Can an autonomous deception system adapt a synthetic enterprise environment to observed behaviour while remaining safe, explainable, and measurably more effective than static deception?
 
-> Can an autonomous deception system dynamically adapt a synthetic enterprise environment to an intruder's observed behaviour, while remaining safe, explainable, and measurably more effective than static deception?
+HONEYTRAP is not a conventional threat-intelligence dashboard or passive log collector. Its core is the closed loop between a synthetic environment, telemetry, behavioural inference, a deception decision engine, an independent safety gate, and controlled response.
 
-HONEYTRAP is not a conventional threat-intelligence dashboard or a passive log collector. Its core is the closed loop between a synthetic environment, telemetry, behavioural inference, a deception decision engine, a safety gate, and controlled response.
+<badge>Prototype v0.1</badge> The first in-memory API vertical slice is now implemented on the rebuild branch. It is an early research prototype, not a production-ready platform.
 
-> **Status:** Architecture and research direction are being redesigned. The repository is not yet a functioning platform. Components are considered complete only after implementation, automated tests, security review, and reproducible verification.
+## What currently works
+
+- Deterministic synthetic enterprise asset generation from a seed.
+- Typed, validated interaction-event and action schemas.
+- Basic evidence-linked behavioural stage inference.
+- Explainable rule-based deception action proposals.
+- Independent safety validation of environment, target, and action allow-list.
+- Lab-only simulated action execution.
+- Reversible action endpoint that restores the previous synthetic asset state.
+- FastAPI endpoints and automated unit/API tests.
+- GitHub Actions test workflow.
+
+The current prototype stores environments, events, and action history in process memory. Restarting the API loses state. It has no user authentication, persistent database, real networked decoy containers, distributed event bus, or production isolation enforcement. Do not expose it to the public internet or treat it as production-safe.
 
 ## Research pillars
 
@@ -19,41 +31,81 @@ HONEYTRAP is not a conventional threat-intelligence dashboard or a passive log c
 4. **Autonomous Response Orchestrator** — execute only allow-listed, reversible actions inside the lab, behind a mandatory safety-policy gate.
 5. **Research & Evaluation Lab** — replay deterministic scenarios and compare adaptive policies against static baselines using defined metrics.
 
-## High-level architecture
+## Architecture
 
 `Synthetic Lab → Telemetry Pipeline → Behaviour Inference → Deception Policy → Safety Gate → Response Orchestrator → Synthetic Lab`
 
-All observations, decisions, policy versions, and actions are recorded for replay and evaluation. The control plane and synthetic lab are separated by a narrow, authenticated control interface.
+See [Architecture](docs/ARCHITECTURE.md), [Research roadmap](docs/ROADMAP.md), and [Safety model](docs/SECURITY.md).
 
-See:
-- [Architecture](docs/ARCHITECTURE.md)
-- [Research roadmap](docs/ROADMAP.md)
-- [Safety and security model](docs/SECURITY.md)
+## Quick start
+
+Requires Python 3.11 or newer.
+
+```bash
+git clone https://github.com/KALEEKA-T/Honeytrap.git
+cd Honeytrap
+git checkout rebuild/2027-baseline
+python -m venv .venv
+```
+
+Activate the environment:
+
+**Windows PowerShell**
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+**Linux/macOS**
+```bash
+source .venv/bin/activate
+```
+
+Install and test:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+Start the API:
+
+```bash
+uvicorn honeytrap.api:app --reload
+```
+
+Open interactive API docs at `http://127.0.0.1:8000/docs`.
+
+## First experiment flow
+
+1. Call `POST /environments/generate` with `{"seed":2027,"asset_count":5}`.
+2. Copy the returned `environment_id` and one asset ID.
+3. Submit a synthetic event to `POST /environments/{environment_id}/events`.
+4. Call `POST /environments/{environment_id}/decision` to inspect the behavioural assessment, proposed action, and safety decision.
+5. Call `POST /environments/{environment_id}/execute` to apply the approved simulated action.
+6. Call `POST /actions/{action_id}/rollback` to restore the prior synthetic asset state.
+
+The API's in-memory storage is intended only for local development. The example event is synthetic; it does not scan or contact any real host.
 
 ## Proposed stack
 
-- Python 3.12+, FastAPI, Pydantic
-- Docker and Docker Compose for isolated lab environments
-- PostgreSQL for event, experiment, policy, and audit records
-- Redis Streams for an initial event pipeline
-- NetworkX for synthetic enterprise topology and relationship modelling
-- React + TypeScript for the research console
+- Python, FastAPI, Pydantic
+- Docker and Docker Compose for future isolated lab environments
+- PostgreSQL for persistent event, experiment, policy, and audit records
+- Redis Streams for a future event pipeline
+- NetworkX for richer topology and relationship modelling
+- React + TypeScript for the future research console
 - pytest, Playwright, GitHub Actions
 - OpenTelemetry and Prometheus for observability
 
-These are initial engineering choices, not immutable requirements. Each dependency must earn its place through a working prototype and measurable need.
-
 ## Safety boundary
 
-HONEYTRAP is for authorised defensive research in environments owned by the operator. The synthetic enterprise must be isolated from production and personal networks. Decoy credentials must be fabricated and nonfunctional outside the lab. The autonomous controller may only perform allow-listed, reversible actions against lab-managed resources. No retaliation, real-world exploitation, unrestricted outbound access, or autonomous changes to production systems are in scope.
+HONEYTRAP is for authorised defensive research in environments owned by the operator. The synthetic enterprise must be isolated from production and personal networks. Decoy credentials and data must be fabricated. Autonomous actions must remain allow-listed, reversible, and restricted to lab-managed resources. No retaliation, real-world exploitation, unrestricted outbound access, or autonomous changes to production systems are in scope.
+
+The current API is a local prototype and does not yet enforce infrastructure-level network isolation or operator authentication. Keep it bound to localhost while developing.
 
 ## Research integrity
 
-HONEYTRAP will compare adaptive policies with static baselines. Results must include scenario definitions, policy versions, seeds, metrics, and limitations. Simulated outcomes must never be presented as real-world attack statistics. Novelty claims require a literature review and experimental evidence.
-
-## Development philosophy
-
-Build a vertical slice first: generate one synthetic environment, capture a safe interaction, produce a structured event, make an explainable policy decision, pass it through a safety gate, apply a reversible lab-only response, and replay the experiment. Expand only after that loop is tested.
+Compare adaptive policies with static baselines. Results must include scenario definitions, policy versions, seeds, metrics, and limitations. Simulated outcomes must never be presented as real-world attack statistics. Novelty claims require a literature review and experimental evidence.
 
 ## License
 
