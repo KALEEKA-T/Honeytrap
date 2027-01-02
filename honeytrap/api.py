@@ -5,8 +5,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from honeytrap import store
 from honeytrap.core import build_lab, scenario_events, assess, propose
+from honeytrap.experiments import compare_policies
 
-app = FastAPI(title="HONEYTRAP Research API", version="0.3.0")
+app = FastAPI(title="HONEYTRAP Research API", version="0.4.0")
 _kill_switch = False
 
 class LabRequest(BaseModel):
@@ -24,6 +25,10 @@ class TelemetryEvent(BaseModel):
     synthetic: bool
     profile: str = Field(default="web", pattern="^(web|identity|files)$")
     observed_at: str = Field(min_length=1, max_length=40)
+
+class ExperimentRequest(BaseModel):
+    seed: int = 17
+    trials: int = Field(default=90, ge=10, le=5000)
 
 @app.get("/health")
 def health(): return {"status":"ok","mode":"synthetic-research"}
@@ -80,6 +85,12 @@ def decision(lab_id: str):
     allowed=(not _kill_switch and not record["stopped"] and proposal["scope"]=="synthetic-lab"
       and proposal["reversible"] and proposal["target_asset_id"] in {a["id"] for a in record["manifest"]["assets"]})
     return {"proposal":proposal,"safety":{"approved_for_simulation":allowed,"reason":"allow-listed synthetic target and reversible action" if allowed else "global stop, lab stop, or scope validation failed"}}
+
+@app.post("/v1/labs/{lab_id}/experiments/compare")
+def compare_experiment(lab_id: str, request: ExperimentRequest):
+    record=require_lab(lab_id)
+    if record["stopped"] or _kill_switch: raise HTTPException(423,"Lab or global control is stopped")
+    return compare_policies(request.seed,request.trials)
 
 @app.post("/v1/labs/{lab_id}/stop")
 def stop(lab_id: str):
