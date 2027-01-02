@@ -1,41 +1,19 @@
-# Project Documentation 
+# HONEYTRAP Project Documentation
 
- 
+The original Cowrie + Elasticsearch + Kibana concept has been superseded.
 
-## Introduction 
+HONEYTRAP is now an adaptive cyber deception research platform. Its research scope includes:
+- Deterministic synthetic enterprise generation.
+- Instrumented decoy assets and structured interaction telemetry.
+- Evidence-backed behavioural inference.
+- Explainable adaptive deception policies.
+- Independent safety-gated, reversible lab actions.
+- Deterministic replay and comparative research evaluation.
 
-Cyber attacks are increasing rapidly across internet-facing systems. Honeypots are security mechanisms designed to attract attackers and study their behavior. 
+Read the current source of truth:
+- [Project overview](README.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Research roadmap](docs/ROADMAP.md)
+- [Safety model](docs/SECURITY.md)
 
- 
-
-## Project Description 
-
-This project deploys the Cowrie SSH honeypot to simulate a vulnerable system. The honeypot captures attacker interactions such as login attempts and executed commands. 
-
- 
-
-The collected logs are forwarded to Elasticsearch using Filebeat. Kibana dashboards are then used to visualize and analyze the attack data. 
-
- 
-
-## Key Visualizations 
-
-- Attack timeline 
-
-- Top attacker IP addresses 
-
-- Geographic distribution of attacks 
-
-- Log source distribution 
-
- 
-
-## Benefits 
-
-- Real-time attack monitoring 
-
-- Better understanding of attacker behavior 
-
-- Centralized log analysis 
-
-- Improved threat intelligence 
+The implementation is an early research prototype. Planned components must not be represented as completed capabilities.
