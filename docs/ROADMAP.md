@@ -13,12 +13,15 @@ This roadmap prioritises a working, safe research loop over a large collection o
 **Exit gate:** architecture review, documented research gap, and testable hypotheses.
 
 ## Phase 1 — Synthetic Enterprise Digital Twin
-- [ ] Define typed schemas for assets, identities, services, relationships, and networks.
-- [ ] Build deterministic topology generator with configurable seed.
+- [x] Define typed schemas for synthetic assets and topology relationships.
+- [x] Build deterministic topology generator with configurable seed.
 - [ ] Generate fabricated users, roles, services, documents, and decoy resources.
 - [ ] Validate manifests and reject unsafe network/mount configurations.
 - [ ] Deploy a small environment with Docker Compose and resource limits.
-- [ ] Add environment health, reset, and teardown operations.
+- [x] Add process-local experiment status, stop, and baseline reset operations.
+- [ ] Add Docker environment health, reset, and teardown operations.
+
+**Progress:** deterministic connected topology and process-local reset are implemented. Docker isolation and teardown are not implemented.
 
 **Exit gate:** the same seed and configuration produce a reproducible, isolated environment.
 
@@ -56,10 +59,12 @@ This roadmap prioritises a working, safe research loop over a large collection o
 - [ ] Implement independent target-scope validation.
 - [ ] Implement action allow-list and resource/action budgets.
 - [ ] Implement deterministic deny-by-default safety gate.
-- [ ] Implement global kill switch and experiment stop state.
-- [ ] Implement reversible lab-only actions and rollback.
+- [x] Implement process-local global kill switch and experiment stop state.
+- [x] Implement reversible in-memory lab-only actions and rollback.
 - [ ] Test attempted out-of-scope actions, policy bypass attempts, and rollback failures.
 - [ ] Audit every proposal, safety decision, execution, and rollback.
+
+**Progress:** deterministic in-memory action allow-list, rollback, experiment stop, and global kill switch are implemented. Infrastructure-level isolation and operator authentication remain open.
 
 **Exit gate:** only explicitly allowed reversible actions can execute against the current isolated lab.
 
