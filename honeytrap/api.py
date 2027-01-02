@@ -1,13 +1,15 @@
 """Local-only API surface. Decisions are advisory and never execute actions."""
 from hashlib import sha256
+from pathlib import Path
 from uuid import uuid4
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict
 from honeytrap import store
 from honeytrap.core import build_lab, scenario_events, assess, propose
 from honeytrap.experiments import compare_policies
 
-app = FastAPI(title="HONEYTRAP Research API", version="0.4.0")
+app = FastAPI(title="HONEYTRAP Research API", version="0.5.0")
 _kill_switch = False
 
 class LabRequest(BaseModel):
@@ -107,3 +109,5 @@ def release_kill_switch():
     global _kill_switch
     _kill_switch=False
     return {"active":False}
+
+app.mount("/console",StaticFiles(directory=str(Path(__file__).resolve().parent.parent/"console"),html=True),name="console")
