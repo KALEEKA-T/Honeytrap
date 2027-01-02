@@ -1,7 +1,7 @@
 """Experiment lifecycle, deterministic scenario runner, and kill switch."""
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from honeytrap.schemas import EnvironmentManifest, ExperimentStatus, InteractionEvent
 
@@ -94,6 +94,8 @@ def build_scenario_events(environment: EnvironmentManifest) -> list[InteractionE
                 target_asset_id=asset.asset_id,
                 event_type=event_type,
                 source="built-in-benign-scenario",
+                observed_at=datetime(2027, 1, 1, tzinfo=timezone.utc)
+                + timedelta(seconds=index),
                 details={"synthetic": True, "scenario": "enterprise-discovery-v1"},
             )
         )
