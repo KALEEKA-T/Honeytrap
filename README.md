@@ -1,68 +1,41 @@
-# Honeytrap - A Honeypot for Capturing and Profiling Attacks.
-A honeypot-based cyber attack monitoring system using the Cowrie SSH honeypot integrated with the ELK Stack (Elasticsearch, Filebeat, and Kibana). The project captures attacker interactions, analyzes honeypot log data, and visualizes attack patterns through real-time dashboards for cybersecurity monitoring and threat intelligence. 
+# HONEYTRAP
+## Distributed Honeypot & Threat Intelligence Platform
 
+HONEYTRAP is an open-source defensive security platform for deploying isolated honeypot sensors, collecting attacker interactions, transforming events into structured telemetry, and analysing threat activity from a central control plane.
 
+> **Project status:** Architecture baseline in progress. The repository does not yet contain a production-ready implementation. Features are only considered complete when implemented, tested, documented, and verified.
 
-## Project Overview 
+## Goals
+- Deploy repeatable, isolated honeypot sensors.
+- Collect and validate structured events from multiple sensors.
+- Preserve raw evidence while normalising events for analysis.
+- Enrich indicators with provenance and timestamps.
+- Provide a secure API and analyst dashboard.
+- Operate reliably with health checks, retries, bounded queues, observability, backups, and documented recovery.
+- Make safe-by-default deployment and data handling central design requirements.
 
-This project implements a honeypot-based cyber attack monitoring system using the Cowrie honeypot integrated with the ELK Stack (Elasticsearch, Logstash/Filebeat, and Kibana). The system captures attacker interactions such as login attempts and executed commands and visualizes the data using Kibana dashboards. 
+## Initial architecture
+Cowrie sensors → event shipper → ingestion API → durable event store → enrichment workers → analyst API → dashboard.
 
- 
+The first milestone uses one Cowrie sensor and a local development stack. Multi-sensor orchestration and external enrichment are added only after the single-node pipeline is reliable.
 
-## Objectives 
+See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), and [Security model](docs/SECURITY.md).
 
-- Capture attacker activities using a Cowrie SSH honeypot 
+## Proposed technology baseline
+- Sensor: Cowrie (isolated container/VM)
+- Backend: Python 3.12+, FastAPI, Pydantic
+- Storage: PostgreSQL for structured events and metadata
+- Dashboard: React + TypeScript
+- Local orchestration: Docker Compose
+- Quality: pytest, Ruff, mypy, dependency and container scanning, GitHub Actions
 
-- Forward honeypot logs using Filebeat 
+Technology choices are baseline proposals and will be validated with a working vertical slice before being treated as fixed.
 
-- Store and index logs using Elasticsearch 
+## Safety principles
+Honeypots must run in a dedicated, restricted environment. Never expose the host, internal services, personal credentials, or production data. Do not use real credentials in decoys. Default to minimal outbound network access, least privilege, secret management, and explicit retention.
 
-- Visualize attack patterns using Kibana dashboards 
+## Development
+The project is being rebuilt in stages. Start with the architecture and roadmap documents; implementation instructions will be added alongside tested code.
 
- 
-
-## Technologies Used 
-
-- Cowrie Honeypot 
-
-- Elasticsearch 
-
-- Filebeat 
-
-- Kibana 
-
-- Ubuntu Linux 
-
- 
-
-## System Architecture 
-
-The system architecture consists of four main components: 
-
- 
-
-1. Cowrie Honeypot – captures attacker interactions 
-
-2. Filebeat – collects and forwards logs 
-
-3. Elasticsearch – stores and indexes logs 
-
-4. Kibana – visualizes attack patterns 
-
- 
-
-## Features 
-
-- Real-time attack monitoring 
-
-- Visualization of attack frequency 
-
-- Identification of top attacker IP addresses 
-
-- Geographic mapping of attack sources 
-
-- Analysis of attacker commands 
-
- 
-
-
+## License
+License selection is pending. Do not assume reuse rights until a license is added.
