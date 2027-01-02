@@ -7,7 +7,7 @@ HONEYTRAP is a research platform for building and evaluating **adaptive cyber de
 
 HONEYTRAP is not a conventional threat-intelligence dashboard or passive log collector. Its core is the closed loop between a synthetic environment, telemetry, behavioural inference, a deception decision engine, an independent safety gate, and controlled response.
 
-<badge>Prototype v0.1</badge> The first in-memory API vertical slice is now implemented on the rebuild branch. It is an early research prototype, not a production-ready platform.
+**Prototype v0.1** The first in-memory API vertical slice is now implemented on the rebuild branch. It is an early research prototype, not a production-ready platform.
 
 ## What currently works
 
