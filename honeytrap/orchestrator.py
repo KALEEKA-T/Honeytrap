@@ -1,6 +1,6 @@
 """In-memory, reversible executor for the first lab-only action set."""
 
-from honeytrap.schemas import ActionProposal, EnvironmentManifest, SafetyDecision
+from honeytrap.schemas import ActionProposal, Asset, EnvironmentManifest, SafetyDecision
 
 
 def execute_action(
@@ -48,3 +48,23 @@ def execute_action(
         "current_state": target.model_dump(),
         "rollback_supported": True,
     }
+
+
+def rollback_action(
+    environment: EnvironmentManifest, target_asset_id: str, previous_state: dict
+) -> dict:
+    """Restore one synthetic asset to its exact pre-action state."""
+    current = next(
+        (asset for asset in environment.assets if asset.asset_id == target_asset_id),
+        None,
+    )
+    if current is None or current.zone != "lab" or not current.attributes.get("synthetic"):
+        raise PermissionError("Rollback target is not a registered synthetic lab asset.")
+
+    restored = Asset.model_validate(previous_state)
+    if restored.asset_id != target_asset_id or restored.zone != "lab":
+        raise PermissionError("Rollback snapshot does not match the synthetic target.")
+
+    index = environment.assets.index(current)
+    environment.assets[index] = restored
+    return {"status": "rolled_back", "target_asset_id": target_asset_id}
