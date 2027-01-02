@@ -91,6 +91,8 @@ def reset_experiment(environment_id: str) -> dict:
             "environment": restored.model_dump(mode="json"),
             "experiment_status": status.model_dump(mode="json"),
         }
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
