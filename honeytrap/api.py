@@ -7,9 +7,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict
 from honeytrap import store
 from honeytrap.core import build_lab, scenario_events, assess, propose
+from honeytrap.adaptive import select_profile
 from honeytrap.experiments import compare_policies
 
-app = FastAPI(title="HONEYTRAP Research API", version="0.5.0")
+app = FastAPI(title="HONEYTRAP Research API", version="0.6.0")
 _kill_switch = False
 
 class LabRequest(BaseModel):
@@ -80,13 +81,24 @@ def read_assessment(lab_id: str):
     require_lab(lab_id)
     return assess(store.get_events(lab_id))
 
+@app.get("/v1/labs/{lab_id}/adaptive-policy/{asset_id}")
+def adaptive_policy(lab_id: str, asset_id: str):
+    record=require_lab(lab_id)
+    if asset_id not in {a["id"] for a in record["manifest"]["assets"]}:
+        raise HTTPException(404,"Asset not found in this lab")
+    return select_profile(store.get_events(lab_id),asset_id)
+
 @app.post("/v1/labs/{lab_id}/decision")
 def decision(lab_id: str):
-    record=require_lab(lab_id); assessment=assess(store.get_events(lab_id))
+    record=require_lab(lab_id); events=store.get_events(lab_id)
+    assessment=assess(events)
     proposal=propose(record["manifest"],assessment)
+    adaptive=select_profile(events,proposal["target_asset_id"])
     allowed=(not _kill_switch and not record["stopped"] and proposal["scope"]=="synthetic-lab"
-      and proposal["reversible"] and proposal["target_asset_id"] in {a["id"] for a in record["manifest"]["assets"]})
-    return {"proposal":proposal,"safety":{"approved_for_simulation":allowed,"reason":"allow-listed synthetic target and reversible action" if allowed else "global stop, lab stop, or scope validation failed"}}
+      and proposal["reversible"] and proposal["target_asset_id"] in {a["id"] for a in record["manifest"]["assets"]}
+      and adaptive["selected_profile"] in {"web","identity","files"})
+    return {"proposal":proposal,"adaptive_policy":adaptive,
+      "safety":{"approved_for_simulation":allowed,"reason":"allow-listed synthetic target, bounded profile, and reversible proposal" if allowed else "global stop, lab stop, or scope validation failed"}}
 
 @app.post("/v1/labs/{lab_id}/experiments/compare")
 def compare_experiment(lab_id: str, request: ExperimentRequest):
