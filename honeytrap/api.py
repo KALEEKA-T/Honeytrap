@@ -1,211 +1,66 @@
-"""Local research API for the HONEYTRAP synthetic deception lab."""
-
+"""Local-only API surface. Decisions are advisory and never execute actions."""
+from uuid import uuid4
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from honeytrap import store
+from honeytrap.core import build_lab, scenario_events, assess, propose
 
-from honeytrap.experiments import ExperimentController, build_scenario_events
-from honeytrap.generator import generate_environment
-from honeytrap.inference import infer_behaviour
-from honeytrap.orchestrator import execute_action, rollback_action
-from honeytrap.policy import propose_action
-from honeytrap.safety import validate_action
-from honeytrap.schemas import EnvironmentManifest, InteractionEvent
+app = FastAPI(title="HONEYTRAP Research API", version="0.1.0")
+_kill_switch = False
 
-app = FastAPI(
-    title="HONEYTRAP Research API",
-    version="0.2.0",
-    description="Local synthetic cyber deception research prototype. Not production-hardened.",
-)
-
-environments: dict[str, EnvironmentManifest] = {}
-events: dict[str, list[InteractionEvent]] = {}
-executions: dict[str, dict] = {}
-controller = ExperimentController()
-
-
-class GenerateRequest(BaseModel):
-    seed: int = 2027
-    asset_count: int = Field(default=5, ge=2, le=50)
-
-
-class StopRequest(BaseModel):
-    reason: str = Field(default="operator_stop", max_length=160)
-
-
-def get_environment(environment_id: str) -> EnvironmentManifest:
-    environment = environments.get(environment_id)
-    if environment is None:
-        raise HTTPException(status_code=404, detail="Environment not found.")
-    return environment
-
+class LabRequest(BaseModel):
+    seed: int = 7
+    asset_count: int = Field(default=8, ge=2, le=50)
 
 @app.get("/health")
-def health() -> dict:
-    return {
-        "status": "ok",
-        "service": "honeytrap-api",
-        "global_kill_switch": controller.global_kill_switch,
-    }
+def health(): return {"status":"ok","mode":"synthetic-research"}
 
+@app.post("/v1/labs")
+def create_lab(request: LabRequest):
+    lab_id=str(uuid4()); manifest=build_lab(request.seed,request.asset_count)
+    store.save_lab(lab_id,manifest)
+    return {"lab_id":lab_id,"manifest":manifest}
 
-@app.post("/environments/generate", response_model=EnvironmentManifest)
-def create_environment(request: GenerateRequest) -> EnvironmentManifest:
-    environment = generate_environment(request.seed, request.asset_count)
-    environments[environment.environment_id] = environment
-    events[environment.environment_id] = []
-    controller.register(environment)
-    return environment
+def require_lab(lab_id: str):
+    record=store.get_lab(lab_id)
+    if record is None: raise HTTPException(404,"Lab not found")
+    return record
 
+@app.get("/v1/labs/{lab_id}")
+def read_lab(lab_id: str): return require_lab(lab_id)
 
-@app.get("/environments/{environment_id}/status")
-def experiment_status(environment_id: str) -> dict:
-    get_environment(environment_id)
-    try:
-        return controller.status(environment_id).model_dump(mode="json")
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+@app.post("/v1/labs/{lab_id}/scenario")
+def run_scenario(lab_id: str):
+    record=require_lab(lab_id)
+    if record["stopped"] or _kill_switch: raise HTTPException(423,"Lab or global control is stopped")
+    events=scenario_events(record["manifest"]); store.add_events(lab_id,events)
+    return {"inserted_or_replayed":len(events),"events":events}
 
+@app.get("/v1/labs/{lab_id}/assessment")
+def read_assessment(lab_id: str):
+    require_lab(lab_id)
+    return assess(store.get_events(lab_id))
 
-@app.post("/environments/{environment_id}/stop")
-def stop_experiment(environment_id: str, request: StopRequest) -> dict:
-    get_environment(environment_id)
-    try:
-        return controller.stop(environment_id, request.reason).model_dump(mode="json")
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+@app.post("/v1/labs/{lab_id}/decision")
+def decision(lab_id: str):
+    record=require_lab(lab_id); assessment=assess(store.get_events(lab_id))
+    proposal=propose(record["manifest"],assessment)
+    allowed=(not _kill_switch and not record["stopped"] and proposal["scope"]=="synthetic-lab"
+      and proposal["reversible"] and proposal["target_asset_id"] in {a["id"] for a in record["manifest"]["assets"]})
+    return {"proposal":proposal,"safety":{"approved_for_simulation":allowed,"reason":"allow-listed synthetic target and reversible action" if allowed else "global stop, lab stop, or scope validation failed"}}
 
+@app.post("/v1/labs/{lab_id}/stop")
+def stop(lab_id: str):
+    require_lab(lab_id); store.stop_lab(lab_id); return {"stopped":True}
 
-@app.post("/environments/{environment_id}/reset")
-def reset_experiment(environment_id: str) -> dict:
-    get_environment(environment_id)
-    try:
-        restored = controller.reset(environment_id)
-        environments[environment_id] = restored
-        events[environment_id] = []
-        for action_id, record in list(executions.items()):
-            if record["environment_id"] == environment_id:
-                del executions[action_id]
-        status = controller.mark_reset(environment_id)
-        return {
-            "status": "reset",
-            "environment": restored.model_dump(mode="json"),
-            "experiment_status": status.model_dump(mode="json"),
-        }
-    except PermissionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+@app.post("/v1/control/kill-switch")
+def kill_switch():
+    global _kill_switch
+    _kill_switch=True
+    return {"active":True}
 
-
-@app.post("/control/kill-switch/activate")
-def activate_global_kill_switch(request: StopRequest) -> dict:
-    controller.activate_global_kill_switch(request.reason)
-    return {
-        "status": "global_kill_switch_active",
-        "experiments_stopped": len(environments),
-    }
-
-
-@app.post("/control/kill-switch/release")
-def release_global_kill_switch() -> dict:
-    controller.release_global_kill_switch()
-    return {
-        "status": "global_kill_switch_released",
-        "note": "Previously stopped experiments remain stopped; reset each one explicitly.",
-    }
-
-
-@app.post("/environments/{environment_id}/events")
-def record_event(environment_id: str, event: InteractionEvent) -> dict:
-    environment = get_environment(environment_id)
-    if event.environment_id != environment_id:
-        raise HTTPException(status_code=400, detail="Event environment mismatch.")
-    if not any(a.asset_id == event.target_asset_id for a in environment.assets):
-        raise HTTPException(status_code=400, detail="Unknown target asset.")
-    try:
-        controller.ensure_active(environment_id)
-    except PermissionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-    stream = events[environment_id]
-    if any(existing.event_id == event.event_id for existing in stream):
-        return {"status": "duplicate_ignored", "event_id": event.event_id}
-    stream.append(event)
-    controller.record_event(environment_id, len(stream))
-    return {"status": "accepted", "event_id": event.event_id}
-
-
-@app.post("/environments/{environment_id}/scenario/run")
-def run_benign_scenario(environment_id: str) -> dict:
-    environment = get_environment(environment_id)
-    try:
-        controller.ensure_active(environment_id)
-    except PermissionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-    stream = events[environment_id]
-    generated = build_scenario_events(environment)
-    accepted = []
-    for event in generated:
-        if not any(existing.event_id == event.event_id for existing in stream):
-            stream.append(event)
-            accepted.append(event.event_id)
-    controller.record_event(environment_id, len(stream))
-    return {
-        "status": "scenario_completed",
-        "scenario": "enterprise-discovery-v1",
-        "accepted_event_ids": accepted,
-        "total_event_count": len(stream),
-        "synthetic_only": True,
-    }
-
-
-@app.post("/environments/{environment_id}/decision")
-def make_decision(environment_id: str) -> dict:
-    environment = get_environment(environment_id)
-    try:
-        controller.ensure_active(environment_id)
-    except PermissionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    assessment = infer_behaviour(events[environment_id])
-    proposal = propose_action(environment, assessment)
-    safety = validate_action(proposal, environment)
-    return {
-        "assessment": assessment.model_dump(mode="json"),
-        "proposal": proposal.model_dump(mode="json"),
-        "safety_decision": safety.model_dump(mode="json"),
-    }
-
-
-@app.post("/environments/{environment_id}/execute")
-def execute_latest_policy(environment_id: str) -> dict:
-    environment = get_environment(environment_id)
-    try:
-        controller.ensure_active(environment_id)
-    except PermissionError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    assessment = infer_behaviour(events[environment_id])
-    proposal = propose_action(environment, assessment)
-    safety = validate_action(proposal, environment)
-    if not safety.allowed:
-        raise HTTPException(status_code=403, detail=safety.reason)
-    result = execute_action(proposal, safety, environment)
-    executions[proposal.action_id] = {
-        "environment_id": environment_id,
-        "target_asset_id": result["target_asset_id"],
-        "previous_state": result["previous_state"],
-    }
-    return result
-
-
-@app.post("/actions/{action_id}/rollback")
-def rollback_executed_action(action_id: str) -> dict:
-    record = executions.get(action_id)
-    if record is None:
-        raise HTTPException(status_code=404, detail="Executed action not found.")
-    environment = get_environment(record["environment_id"])
-    result = rollback_action(
-        environment, record["target_asset_id"], record["previous_state"]
-    )
-    del executions[action_id]
-    return {"action_id": action_id, **result}
+@app.delete("/v1/control/kill-switch")
+def release_kill_switch():
+    global _kill_switch
+    _kill_switch=False
+    return {"active":False}
