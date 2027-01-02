@@ -6,27 +6,30 @@ The Compose stack contains an API service and a read-only synthetic HTTP decoy. 
 ```bash
 docker compose -f compose.yaml build
 docker compose -f compose.yaml up -d
-docker compose -f compose.yaml logs -f web-decoy
 ```
 Stop with `docker compose -f compose.yaml down`. The named `honeytrap-data` volume retains the SQLite database.
 
-## Lab binding
-The decoy forwards events only when `HONEYTRAP_LAB_ID` is set. Create a lab via the API from a peer attached to `deception-lab`, then restart Compose with that ID:
+## Create and bind a lab
+Create a synthetic lab record inside the API container:
 ```bash
-HONEYTRAP_LAB_ID=<lab-id> docker compose -f compose.yaml up -d
+docker compose exec api python -c "from honeytrap import store; from honeytrap.core import build_lab; store.save_lab('compose-lab', build_lab(7, 8))"
+```
+Recreate the decoy with that lab ID:
+```bash
+HONEYTRAP_LAB_ID=compose-lab docker compose up -d --force-recreate web-decoy
 ```
 PowerShell:
 ```powershell
-$env:HONEYTRAP_LAB_ID="<lab-id>"
-docker compose -f compose.yaml up -d
+$env:HONEYTRAP_LAB_ID="compose-lab"
+docker compose up -d --force-recreate web-decoy
 ```
-The lab manifest must include `asset-000`, which is the configured decoy asset identifier.
+The lab manifest must contain `asset-000`, the configured decoy asset ID.
 
 ## Telemetry path
 1. A request reaches one of the decoy's fixed read-only routes.
 2. The decoy creates a bounded JSON event.
 3. It posts the event to the API over the internal Docker network with a two-second timeout.
-4. The API validates the schema, synthetic marker, source and asset membership.
+4. The API validates schema, synthetic marker, source and asset membership.
 5. Accepted events are stored in SQLite and can be retrieved from `GET /v1/labs/{lab_id}/events`.
 
 If forwarding fails, the decoy still serves its synthetic response and records `forwarded: false` in stdout. It does not retry or queue events yet.
