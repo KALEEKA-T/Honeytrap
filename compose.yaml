@@ -1,10 +1,31 @@
 services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    environment:
+      HONEYTRAP_DB: /data/honeytrap.db
+    volumes:
+      - honeytrap-data:/data
+    networks: [deception-lab]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 96
+    mem_limit: 256m
+    cpus: 0.75
+    restart: unless-stopped
+    # No host port mapping: use an approved peer container for local lab access.
   web-decoy:
     build:
       context: .
       dockerfile: docker/decoy/Dockerfile
     environment:
-      HONEYTRAP_ASSET_ID: synthetic-web-001
+      HONEYTRAP_ASSET_ID: asset-000
+      HONEYTRAP_LAB_ID: ${HONEYTRAP_LAB_ID:-}
+      HONEYTRAP_INGEST_URL: http://api:8000
+    depends_on: [api]
     networks: [deception-lab]
     read_only: true
     tmpfs: [/tmp]
@@ -14,7 +35,9 @@ services:
     mem_limit: 128m
     cpus: 0.50
     restart: unless-stopped
-    # Deliberately no host port mapping. Reachable only by peers on this internal network.
+    # No host port mapping. No route to the public internet.
+volumes:
+  honeytrap-data:
 networks:
   deception-lab:
     internal: true

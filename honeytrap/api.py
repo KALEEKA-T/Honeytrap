@@ -1,16 +1,28 @@
 """Local-only API surface. Decisions are advisory and never execute actions."""
+from hashlib import sha256
 from uuid import uuid4
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from honeytrap import store
 from honeytrap.core import build_lab, scenario_events, assess, propose
 
-app = FastAPI(title="HONEYTRAP Research API", version="0.1.0")
+app = FastAPI(title="HONEYTRAP Research API", version="0.2.0")
 _kill_switch = False
 
 class LabRequest(BaseModel):
     seed: int = 7
     asset_count: int = Field(default=8, ge=2, le=50)
+
+class TelemetryEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    asset_id: str = Field(min_length=1, max_length=64)
+    kind: str = Field(min_length=1, max_length=64)
+    method: str = Field(default="GET", max_length=8)
+    path: str = Field(default="/", max_length=160)
+    status: int = Field(ge=100, le=599)
+    source: str = Field(default="container-decoy", max_length=40)
+    synthetic: bool
+    observed_at: str = Field(min_length=1, max_length=40)
 
 @app.get("/health")
 def health(): return {"status":"ok","mode":"synthetic-research"}
@@ -35,6 +47,24 @@ def run_scenario(lab_id: str):
     if record["stopped"] or _kill_switch: raise HTTPException(423,"Lab or global control is stopped")
     events=scenario_events(record["manifest"]); store.add_events(lab_id,events)
     return {"inserted_or_replayed":len(events),"events":events}
+
+@app.post("/v1/labs/{lab_id}/events")
+def ingest_event(lab_id: str, event: TelemetryEvent):
+    record=require_lab(lab_id)
+    if record["stopped"] or _kill_switch: raise HTTPException(423,"Lab or global control is stopped")
+    if event.synthetic is not True or event.source != "container-decoy":
+        raise HTTPException(422,"Only explicitly synthetic container-decoy events are accepted")
+    if event.asset_id not in {a["id"] for a in record["manifest"]["assets"]}:
+        raise HTTPException(422,"Event asset is outside this lab manifest")
+    payload=event.model_dump()
+    payload["event_id"]=sha256(f'{lab_id}:{payload["asset_id"]}:{payload["kind"]}:{payload["observed_at"]}:{payload["path"]}'.encode()).hexdigest()[:24]
+    store.add_events(lab_id,[payload])
+    return {"accepted":True,"event_id":payload["event_id"]}
+
+@app.get("/v1/labs/{lab_id}/events")
+def list_events(lab_id: str):
+    require_lab(lab_id)
+    return {"events":store.get_events(lab_id),"count":len(store.get_events(lab_id))}
 
 @app.get("/v1/labs/{lab_id}/assessment")
 def read_assessment(lab_id: str):
