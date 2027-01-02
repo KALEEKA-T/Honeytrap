@@ -1,3 +1,21 @@
+x-decoy-common: &decoy-common
+  build:
+    context: .
+    dockerfile: docker/decoy/Dockerfile
+  environment:
+    HONEYTRAP_LAB_ID: ${HONEYTRAP_LAB_ID:-}
+    HONEYTRAP_INGEST_URL: http://api:8000
+  depends_on: [api]
+  networks: [deception-lab]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  mem_limit: 128m
+  cpus: 0.50
+  restart: unless-stopped
+
 services:
   api:
     build:
@@ -18,24 +36,27 @@ services:
     restart: unless-stopped
     # No host port mapping: use an approved peer container for local lab access.
   web-decoy:
-    build:
-      context: .
-      dockerfile: docker/decoy/Dockerfile
+    <<: *decoy-common
     environment:
-      HONEYTRAP_ASSET_ID: asset-000
       HONEYTRAP_LAB_ID: ${HONEYTRAP_LAB_ID:-}
       HONEYTRAP_INGEST_URL: http://api:8000
-    depends_on: [api]
-    networks: [deception-lab]
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    pids_limit: 64
-    mem_limit: 128m
-    cpus: 0.50
-    restart: unless-stopped
-    # No host port mapping. No route to the public internet.
+      HONEYTRAP_ASSET_ID: asset-000
+      HONEYTRAP_DECOY_PROFILE: web
+  identity-decoy:
+    <<: *decoy-common
+    environment:
+      HONEYTRAP_LAB_ID: ${HONEYTRAP_LAB_ID:-}
+      HONEYTRAP_INGEST_URL: http://api:8000
+      HONEYTRAP_ASSET_ID: asset-002
+      HONEYTRAP_DECOY_PROFILE: identity
+  files-decoy:
+    <<: *decoy-common
+    environment:
+      HONEYTRAP_LAB_ID: ${HONEYTRAP_LAB_ID:-}
+      HONEYTRAP_INGEST_URL: http://api:8000
+      HONEYTRAP_ASSET_ID: asset-003
+      HONEYTRAP_DECOY_PROFILE: files
+
 volumes:
   honeytrap-data:
 networks:
