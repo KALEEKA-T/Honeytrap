@@ -56,6 +56,8 @@ class ExperimentController:
             self.stop(environment_id, reason)
 
     def reset(self, environment_id: str) -> EnvironmentManifest:
+        if self._global_kill_switch:
+            raise PermissionError("Release the global kill switch before resetting an experiment.")
         baseline = self._baselines.get(environment_id)
         if baseline is None:
             raise KeyError("Experiment not found.")
