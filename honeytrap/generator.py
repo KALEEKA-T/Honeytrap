@@ -2,18 +2,18 @@
 
 from hashlib import sha256
 
-from honeytrap.schemas import Asset, EnvironmentManifest
+from honeytrap.schemas import Asset, EnvironmentManifest, TopologyLink
 
 
 def generate_environment(seed: int, asset_count: int = 5) -> EnvironmentManifest:
-    """Generate a reproducible lab-only topology with fabricated assets."""
+    """Generate a reproducible, connected, lab-only synthetic enterprise."""
     if asset_count < 2 or asset_count > 50:
         raise ValueError("asset_count must be between 2 and 50")
 
     digest = sha256(str(seed).encode("utf-8")).hexdigest()[:10]
     environment_id = f"lab-{digest}"
     templates = [
-        ("gateway", "host"),
+        ("edge-gateway", "host"),
         ("identity-service", "service"),
         ("finance-api", "api"),
         ("engineering-share", "document"),
@@ -29,11 +29,30 @@ def generate_environment(seed: int, asset_count: int = 5) -> EnvironmentManifest
                 name=f"{name}-{digest[:4]}",
                 asset_type=asset_type,
                 zone="lab",
-                attributes={
-                    "synthetic": True,
-                    "seed": seed,
-                    "relationships": [f"asset-{(index % asset_count) + 1:03d}"],
-                },
+                attributes={"synthetic": True, "seed": seed},
             )
         )
-    return EnvironmentManifest(environment_id=environment_id, seed=seed, assets=assets)
+
+    relationship_by_pair = {
+        ("host", "service"): "hosts",
+        ("service", "api"): "authenticates_to",
+        ("api", "document"): "accesses",
+        ("document", "identity"): "stores",
+    }
+    links: list[TopologyLink] = []
+    for index in range(asset_count - 1):
+        source, target = assets[index], assets[index + 1]
+        relationship = relationship_by_pair.get(
+            (source.asset_type, target.asset_type), "exposes"
+        )
+        links.append(
+            TopologyLink(
+                source_asset_id=source.asset_id,
+                target_asset_id=target.asset_id,
+                relationship=relationship,
+            )
+        )
+
+    return EnvironmentManifest(
+        environment_id=environment_id, seed=seed, assets=assets, links=links
+    )
