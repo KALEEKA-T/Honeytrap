@@ -15,6 +15,7 @@ def test_health_and_generate_environment():
     body = response.json()
     assert len(body["assets"]) == 3
     assert body["assets"][0]["zone"] == "lab"
+    assert len(body["links"]) == 2
 
 
 def test_event_decision_execution_and_rollback():
@@ -47,3 +48,71 @@ def test_event_decision_execution_and_rollback():
     assert rollback.status_code == 200
     assert rollback.json()["status"] == "rolled_back"
     assert client.post(f"/actions/{result['action_id']}/rollback").status_code == 404
+
+
+def test_scenario_stop_and_reset_lifecycle():
+    environment = client.post(
+        "/environments/generate", json={"seed": 41, "asset_count": 4}
+    ).json()
+    env_id = environment["environment_id"]
+
+    scenario = client.post(f"/environments/{env_id}/scenario/run")
+    assert scenario.status_code == 200
+    assert scenario.json()["synthetic_only"] is True
+    assert scenario.json()["total_event_count"] == 4
+
+    stopped = client.post(
+        f"/environments/{env_id}/stop", json={"reason": "test stop"}
+    )
+    assert stopped.status_code == 200
+    assert stopped.json()["state"] == "stopped"
+    assert client.post(f"/environments/{env_id}/scenario/run").status_code == 409
+    assert client.post(
+        f"/environments/{env_id}/events",
+        json={
+            "event_id": "after-stop",
+            "environment_id": env_id,
+            "target_asset_id": environment["assets"][0]["asset_id"],
+            "event_type": "service_discovery",
+        },
+    ).status_code == 409
+
+    reset = client.post(f"/environments/{env_id}/reset")
+    assert reset.status_code == 200
+    assert reset.json()["experiment_status"]["state"] == "active"
+    assert reset.json()["environment"]["assets"][0]["attributes"] == {
+        "synthetic": True,
+        "seed": 41,
+    }
+
+
+def test_global_kill_switch_blocks_all_experiments_until_release_and_reset():
+    first = client.post(
+        "/environments/generate", json={"seed": 51, "asset_count": 2}
+    ).json()
+    second = client.post(
+        "/environments/generate", json={"seed": 52, "asset_count": 2}
+    ).json()
+
+    activated = client.post(
+        "/control/kill-switch/activate", json={"reason": "test global stop"}
+    )
+    assert activated.status_code == 200
+    assert client.get("/health").json()["global_kill_switch"] is True
+    assert client.post(
+        f"/environments/{first['environment_id']}/scenario/run"
+    ).status_code == 409
+    assert client.post(
+        f"/environments/{second['environment_id']}/scenario/run"
+    ).status_code == 409
+
+    assert client.post("/control/kill-switch/release").status_code == 200
+    assert client.post(
+        f"/environments/{first['environment_id']}/scenario/run"
+    ).status_code == 409
+    assert client.post(
+        f"/environments/{first['environment_id']}/reset"
+    ).status_code == 200
+    assert client.post(
+        f"/environments/{first['environment_id']}/scenario/run"
+    ).status_code == 200
